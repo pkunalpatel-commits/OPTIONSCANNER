@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nseoi.surgescanner.presentation.ScannerViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -19,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
+    val scannerVm: ScannerViewModel = viewModel()
     val items = listOf(
         NavItem("home", "Home", Icons.Default.Home),
         NavItem("instruments", "F&O List", Icons.Default.Storage),
@@ -55,8 +58,8 @@ fun AppNavHost() {
                 )
             }
             composable("instruments") { InstrumentsScreen() }
-            composable("scanner") { LiveOiScannerScreen() }
-            composable("value") { OiValueSurgeScreen() }
+            composable("scanner") { LiveOiScannerScreen(scannerVm) }
+            composable("value") { OiValueSurgeScreen(scannerVm) }
             composable("settings") { SettingsScreen() }
         }
     }
