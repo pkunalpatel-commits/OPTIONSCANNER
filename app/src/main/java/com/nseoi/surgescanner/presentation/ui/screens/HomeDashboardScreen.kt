@@ -5,11 +5,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.nseoi.surgescanner.data.local.SecureCredentialStore
 
 @Composable
-fun HomeDashboardScreen() {
+fun HomeDashboardScreen(onConnect: () -> Unit = {}, onOpenInstruments: () -> Unit = {}) {
+    val context = LocalContext.current
+    val hasCreds = remember { SecureCredentialStore(context).hasCredentials() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -22,6 +27,13 @@ fun HomeDashboardScreen() {
             "Scaffold – Connect Dhan credentials in Settings to begin.",
             style = MaterialTheme.typography.bodyMedium
         )
+
+        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
+            Text(if (hasCreds) "Data API: credentials saved – Test / Reconnect" else "Connect Data API")
+        }
+        OutlinedButton(onClick = onOpenInstruments, modifier = Modifier.fillMaxWidth()) {
+            Text("Browse NSE F&O Stocks & Expiries")
+        }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

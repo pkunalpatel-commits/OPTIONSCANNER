@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nseoi.surgescanner.data.local.SecureCredentialStore
+import com.nseoi.surgescanner.data.remote.DhanConnect
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen() {
@@ -20,6 +22,10 @@ fun SettingsScreen() {
     var accessToken by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var connecting by remember { mutableStateOf(false) }
+    var connectStatus by remember { mutableStateOf("") }
+    var connectOk by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -69,6 +75,44 @@ fun SettingsScreen() {
 
         if (message.isNotEmpty()) {
             Text(message, color = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+        }
+
+        Button(
+            onClick = {
+                if (clientId.isNotBlank() && accessToken.isNotBlank()) {
+                    store.saveCredentials(clientId, accessToken)
+                    accessToken = ""
+                }
+                val id = store.getClientId()
+                val token = store.getAccessToken()
+                if (id.isNullOrBlank() || token.isNullOrBlank()) {
+                    connectOk = false
+                    connectStatus = "Enter Client ID and Access Token first."
+                } else {
+                    connecting = true
+                    connectStatus = "Connecting…"
+                    scope.launch {
+                        DhanConnect.test(id, token)
+                            .onSuccess {
+                                connectOk = true
+                                connectStatus = "Connected. Client ${it.clientId}\nToken valid till: ${it.tokenValidity}\nData plan: ${it.dataPlan} (till ${it.dataValidity})"
+                            }
+                            .onFailure {
+                                connectOk = false
+                                connectStatus = "Connection failed: ${it.message}"
+                            }
+                        connecting = false
+                    }
+                }
+            },
+            enabled = !connecting,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (connecting) "Connecting…" else "Connect Data API")
+        }
+
+        if (connectStatus.isNotEmpty()) {
+            Text(connectStatus, color = if (connectOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         }
 
         HorizontalDivider()

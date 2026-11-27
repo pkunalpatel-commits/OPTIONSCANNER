@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ fun AppNavHost() {
     val navController = rememberNavController()
     val items = listOf(
         NavItem("home", "Home", Icons.Default.Home),
+        NavItem("instruments", "F&O List", Icons.Default.Storage),
         NavItem("scanner", "OI Scanner", Icons.Default.TrendingUp),
         NavItem("value", "OI Value", Icons.Default.List),
         NavItem("settings", "Settings", Icons.Default.Settings)
@@ -46,7 +48,13 @@ fun AppNavHost() {
             startDestination = "home",
             modifier = Modifier.padding(padding)
         ) {
-            composable("home") { HomeDashboardScreen() }
+            composable("home") {
+                HomeDashboardScreen(
+                    onConnect = { navController.navigate("settings") { launchSingleTop = true } },
+                    onOpenInstruments = { navController.navigate("instruments") { launchSingleTop = true } }
+                )
+            }
+            composable("instruments") { InstrumentsScreen() }
             composable("scanner") { LiveOiScannerScreen() }
             composable("value") { OiValueSurgeScreen() }
             composable("settings") { SettingsScreen() }
