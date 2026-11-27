@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +18,15 @@ jobs:
         with:
           gradle-version: 8.9
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace --console=plain 2>&1 | tee /tmp/build.log; exit ${PIPESTATUS[0]}
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          cd /tmp && rm -rf bl && git clone --depth 1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" bl
+          cd bl && git checkout -B buildlog && git rm -rqf . || true
+          grep -n -E "^e: |error:|What went wrong|Could not|FAILED|Caused by|not found|Unresolved" /tmp/build.log | head -150 > errors.txt || true
+          tail -n 200 /tmp/build.log > tail.txt
+          git add errors.txt tail.txt && git -c user.name=ci -c user.email=ci@example.com commit -qm "build log" && git push -f origin buildlog
       - uses: actions/upload-artifact@v4
         with:
           name: NseOiSurgeScannerPro-debug-apk
