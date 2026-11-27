@@ -1,0 +1,7 @@
+7:> Task :app:checkDebugAarMetadata FAILED
+12:* What went wrong:
+14:> Could not resolve all files for configuration ':app:debugRuntimeClasspath'.
+15:   > Could not find com.github.PhilJay:MPAndroidChart:v3.1.0.
+52:Caused by: org.gradle.api.internal.artifacts.ivyservice.TypedResolveException: Could not resolve all files for configuration ':app:debugRuntimeClasspath'.
+139:Caused by: org.gradle.internal.resolve.ModuleVersionNotFoundException: Could not find com.github.PhilJay:MPAndroidChart:v3.1.0.
+147:BUILD FAILED in 14s
