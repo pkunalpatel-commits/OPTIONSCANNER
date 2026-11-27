@@ -11,8 +11,8 @@ import com.nseoi.surgescanner.data.model.OiValueMetrics
 import com.nseoi.surgescanner.presentation.SortBy
 import kotlin.math.abs
 
-fun sortFilter(list: List<OiValueMetrics>, sort: SortBy, minPct: Double): List<OiValueMetrics> =
-    list.filter { abs(it.oiChangePct) >= minPct }
+fun sortFilter(list: List<OiValueMetrics>, sort: SortBy, minPct: Double, side: String? = null): List<OiValueMetrics> =
+    list.filter { abs(it.oiChangePct) >= minPct && (side == null || it.optionType == side) }
         .sortedByDescending {
             when (sort) {
                 SortBy.OI_VALUE -> abs(it.oiValueProxy)
@@ -55,7 +55,12 @@ fun MetricCard(m: OiValueMetrics) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(m.underlying, style = MaterialTheme.typography.titleMedium)
+                val title = if (m.strike != null) {
+                    val st = m.strike!!
+                    val stTxt = if (st % 1.0 == 0.0) st.toLong().toString() else st.toString()
+                    "${m.underlying} $stTxt ${m.optionType ?: ""}"
+                } else m.underlying
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(m.signal, color = signalColor(m.signal), style = MaterialTheme.typography.labelLarge)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

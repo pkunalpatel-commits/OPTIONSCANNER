@@ -42,7 +42,7 @@ class InstrumentsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
-                val rows = InstrumentMaster.load(getApplication(), force)
+                val rows = InstrumentMaster.load(getApplication(), force).rows
                 val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 val expiries = rows.map { it.expiry }.distinct().filter { it >= today }.sorted()
                 _state.update {

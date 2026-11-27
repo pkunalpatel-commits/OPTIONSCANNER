@@ -67,13 +67,13 @@ object DhanScanApi {
 
     suspend fun dailyHistory(
         clientId: String, token: String, securityId: String, expiryCode: Int,
-        fromDate: String, toDate: String
+        fromDate: String, toDate: String, instrument: String = "FUTSTK"
     ): Result<Candles> = withContext(Dispatchers.IO) {
         runCatching {
             val body = JSONObject()
                 .put("securityId", securityId)
                 .put("exchangeSegment", "NSE_FNO")
-                .put("instrument", "FUTSTK")
+                .put("instrument", instrument)
                 .put("expiryCode", expiryCode)
                 .put("oi", true)
                 .put("fromDate", fromDate)

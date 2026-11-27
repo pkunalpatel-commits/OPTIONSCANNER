@@ -18,6 +18,18 @@ data class FnoRow(
     val optionCount: Int
 )
 
+/** One NSE stock option contract. */
+data class OptContract(
+    val secId: String,
+    val underlying: String,
+    val expiry: String,
+    val strike: Double,
+    val type: String,            // CE / PE
+    val lot: Int
+)
+
+data class FnoData(val rows: List<FnoRow>, val options: List<OptContract>)
+
 /** Downloads the public Dhan scrip master and extracts NSE stock F&O (FUTSTK / OPTSTK). */
 object InstrumentMaster {
     private val client = OkHttpClient.Builder()
@@ -27,11 +39,16 @@ object InstrumentMaster {
 
     private val symbolRegex = Regex("^(.+?)-(\\d{1,2})?[A-Za-z]{3}\\d{4}")
 
-    suspend fun load(context: Context, force: Boolean): List<FnoRow> = withContext(Dispatchers.IO) {
+    private var cached: Pair<Long, FnoData>? = null
+
+    suspend fun load(context: Context, force: Boolean): FnoData = withContext(Dispatchers.IO) {
         val cache = File(context.filesDir, "scrip_master.csv")
         val stale = !cache.exists() || System.currentTimeMillis() - cache.lastModified() > 12 * 3600_000L
         if (force || stale) download(cache)
-        parse(cache)
+        val stamp = cache.lastModified()
+        cached?.takeIf { it.first == stamp }?.second ?: synchronized(this@InstrumentMaster) {
+            cached?.takeIf { it.first == stamp }?.second ?: parse(cache).also { cached = stamp to it }
+        }
     }
 
     private fun download(target: File) {
@@ -46,13 +63,14 @@ object InstrumentMaster {
         tmp.renameTo(target)
     }
 
-    private fun parse(file: File): List<FnoRow> {
+    private fun parse(file: File): FnoData {
         data class Acc(var lot: Int, var fut: String?, var opts: Int)
         val map = LinkedHashMap<String, Acc>()
         val symbols = HashMap<String, String>()
+        val options = ArrayList<OptContract>()
 
         file.bufferedReader().use { reader ->
-            val header = splitCsv(reader.readLine() ?: return emptyList()).map { it.trim() }
+            val header = splitCsv(reader.readLine() ?: return FnoData(emptyList(), emptyList())).map { it.trim() }
             fun col(vararg names: String): Int = names.firstNotNullOfOrNull { n ->
                 header.indexOf(n).takeIf { it >= 0 }
             } ?: -1
@@ -64,6 +82,8 @@ object InstrumentMaster {
             val iSym = col("SEM_TRADING_SYMBOL", "SYMBOL_NAME", "DISPLAY_NAME")
             val iLot = col("SEM_LOT_UNITS", "LOT_SIZE")
             val iExp = col("SEM_EXPIRY_DATE", "SM_EXPIRY_DATE")
+            val iStrike = col("SEM_STRIKE_PRICE", "STRIKE_PRICE")
+            val iOpt = col("SEM_OPTION_TYPE", "OPTION_TYPE")
             if (iExch < 0 || iInst < 0 || iId < 0 || iExp < 0 || iSym < 0) {
                 throw IllegalStateException("Unexpected instrument master format")
             }
@@ -88,12 +108,19 @@ object InstrumentMaster {
                 val key = "$expiry|$underlying"
                 val acc = map.getOrPut(key) { Acc(lot, null, 0) }
                 if (lot > 0) acc.lot = lot
-                if (inst == "FUTSTK") acc.fut = f[iId].trim() else acc.opts++
+                if (inst == "FUTSTK") acc.fut = f[iId].trim() else {
+                    acc.opts++
+                    val strike = if (iStrike >= 0 && iStrike < f.size) f[iStrike].trim().toDoubleOrNull() else null
+                    val type = if (iOpt >= 0 && iOpt < f.size) f[iOpt].trim().uppercase() else ""
+                    if (strike != null && (type == "CE" || type == "PE")) {
+                        options.add(OptContract(f[iId].trim(), underlying, expiry, strike, type, lot))
+                    }
+                }
                 symbols[key] = underlying
             }
         }
 
-        return map.map { (key, a) ->
+        val rows = map.map { (key, a) ->
             FnoRow(
                 underlying = symbols[key] ?: key.substringAfter('|'),
                 expiry = key.substringBefore('|'),
@@ -102,6 +129,7 @@ object InstrumentMaster {
                 optionCount = a.opts
             )
         }
+        return FnoData(rows, options)
     }
 
     /** Minimal CSV splitter with quote support. */

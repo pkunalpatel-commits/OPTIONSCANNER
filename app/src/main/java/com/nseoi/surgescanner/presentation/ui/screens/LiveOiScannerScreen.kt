@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nseoi.surgescanner.presentation.Instr
 import com.nseoi.surgescanner.presentation.ScanMode
 import com.nseoi.surgescanner.presentation.ScannerViewModel
 import com.nseoi.surgescanner.presentation.SortBy
@@ -18,8 +19,8 @@ import com.nseoi.surgescanner.presentation.SortBy
 fun LiveOiScannerScreen(vm: ScannerViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
-    val results = remember(s.mode, s.liveResults, s.histResults, s.sortBy, s.minPct) {
-        sortFilter(if (s.mode == ScanMode.LIVE) s.liveResults else s.histResults, s.sortBy, s.minPct)
+    val results = remember(s.mode, s.liveResults, s.histResults, s.sortBy, s.minPct, s.optSide, s.instr) {
+        sortFilter(if (s.mode == ScanMode.LIVE) s.liveResults else s.histResults, s.sortBy, s.minPct, if (s.instr == Instr.OPT) s.optSide else null)
     }
 
     LazyColumn(
@@ -48,6 +49,36 @@ fun LiveOiScannerScreen(vm: ScannerViewModel) {
             TabRow(selectedTabIndex = if (s.mode == ScanMode.LIVE) 0 else 1) {
                 Tab(selected = s.mode == ScanMode.LIVE, onClick = { vm.setMode(ScanMode.LIVE) }, text = { Text("Live Scan") })
                 Tab(selected = s.mode == ScanMode.HISTORICAL, onClick = { vm.setMode(ScanMode.HISTORICAL) }, text = { Text("Historical Scan") })
+            }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = s.instr == Instr.FUT, onClick = { vm.setInstr(Instr.FUT) }, enabled = !s.running, label = { Text("Futures") })
+                FilterChip(selected = s.instr == Instr.OPT, onClick = { vm.setInstr(Instr.OPT) }, enabled = !s.running, label = { Text("Options") })
+            }
+        }
+
+        if (s.instr == Instr.OPT) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = s.optUnderlying,
+                        onValueChange = vm::setOptUnderlying,
+                        label = { Text("Stock symbol (blank = all stocks)") },
+                        singleLine = true,
+                        enabled = !s.running,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(2, 5, 10).forEach { n ->
+                            FilterChip(selected = s.strikeRange == n, onClick = { vm.setStrikeRange(n) }, enabled = !s.running, label = { Text("ATM ±$n strikes") })
+                        }
+                        listOf<String?>(null, "CE", "PE").forEach { side ->
+                            FilterChip(selected = s.optSide == side, onClick = { vm.setOptSide(side) }, enabled = !s.running, label = { Text(side ?: "CE+PE") })
+                        }
+                    }
+                }
             }
         }
 
